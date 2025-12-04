@@ -148,7 +148,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ),
                             alignment: Alignment.center,
                             child: Text(
-                              _getInitials(profile.fullName ?? ''),
+                              _getInitials(profile.fullName),
                               style: const TextStyle(
                                 fontSize: 36,
                                 fontWeight: FontWeight.bold,
@@ -179,7 +179,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       
                       // Name
                       Text(
-                        profile.fullName ?? 'User',
+                        profile.fullName,
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w600,
@@ -190,7 +190,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       
                       // Email
                       Text(
-                        profile.fullName ?? 'email@example.com',
+                        profile.fullName,
                         style: TextStyle(
                           fontSize: 14,
                           color: Colors.grey[600],
@@ -275,7 +275,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        profile.fullName ?? 'email@example.com',
+                        profile.fullName,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
