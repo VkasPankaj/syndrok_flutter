@@ -1,54 +1,97 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:syndrok/core/error/network_exception.dart';
+import 'package:syndrok/core/network/dio_provider.dart';
+import 'package:syndrok/data/repositories/chat_send_repository.dart';
+import 'package:syndrok/features/auth/presentation/auth_state.dart';
 import 'package:syndrok/features/chat/data/chat_feedback.dart';
 import 'package:syndrok/features/chat/data/full_thread.dart';
+import 'package:syndrok/features/auth/presentation/auth_providers.dart';
 import '../../../data/repositories/chat_repository.dart';
 import '../data/chat_thread.dart';
 
-final chatRepositoryProvider = Provider((ref) => ChatRepository());
+/// ─────────────────────────────────────────────
+/// Repositories
+/// ─────────────────────────────────────────────
+final chatRepositoryProvider = Provider<ChatRepository>((ref) {
+  final dio = ref.read(dioProvider);
+  return ChatRepository(dio);
+});
 
-/// Fetch threads list
-final threadsProvider = FutureProvider<List<ChatThread>>((ref) async {
+final chatSendRepositoryProvider = Provider<ChatSendRepository>((ref) {
+  final dio = ref.read(dioProvider);
+  return ChatSendRepository(dio);
+});
+
+/// ─────────────────────────────────────────────
+/// Fetch threads list (USER-SCOPED QUERY)
+/// ─────────────────────────────────────────────
+final threadsProvider =
+    FutureProvider.autoDispose<List<ChatThread>>((ref) async {
+  // 🔐 Tie provider lifecycle to auth session
+  final authStatus = ref.watch(authStatusProvider);
+
+  if (authStatus != AuthStatus.authenticated) {
+    // No user → no data
+    return [];
+  }
+
   final repo = ref.watch(chatRepositoryProvider);
   return repo.getThreads();
 });
-final chatFeedbackProvider = Provider((ref) {
-  return ChatFeedbackController(ref);
-});
-
-
-/// Load a single thread with messages
+/// ─────────────────────────────────────────────
+/// Load a single thread (QUERY)
+/// ─────────────────────────────────────────────
 final threadProvider =
     FutureProvider.family<FullThread, String>((ref, threadId) async {
   final repo = ref.watch(chatRepositoryProvider);
   return repo.getThread(threadId);
 });
 
+/// ─────────────────────────────────────────────
+/// Delete thread (ACTION)
+/// ─────────────────────────────────────────────
 final deleteThreadProvider =
-    Provider((ref) => DeleteThreadController(ref));
+    NotifierProvider<DeleteThreadNotifier, void>(
+  DeleteThreadNotifier.new,
+);
 
-class DeleteThreadController {
-  final Ref ref;
-  DeleteThreadController(this.ref);
+class DeleteThreadNotifier extends Notifier<void> {
+  @override
+  void build() {}
 
-  Future<bool> deleteThread(String threadId) async {
-    final repo = ref.read(chatRepositoryProvider);
-    final result = await repo.deleteThread(threadId);
+  Future<void> deleteThread(String threadId) async {
+    try {
+      await ref.read(chatRepositoryProvider).deleteThread(threadId);
 
-    // Refresh thread list
-    ref.invalidate(threadsProvider);
-
-    return result;
-  }
-
-}
-
-class ChatFeedbackController {
-  final Ref ref;
-  ChatFeedbackController(this.ref);
-
-  Future<bool> sendFeedback(ChatFeedbackRequest req) async {
-    return await ref.read(chatRepositoryProvider).sendChatFeedback(req);
+      // Refresh thread list after successful deletion
+      ref.invalidate(threadsProvider);
+    } on UnauthorizedException {
+      // 🔴 global auth failure
+      ref.read(authStatusProvider.notifier).logout();
+      rethrow;
+    }
   }
 }
 
-  
+/// ─────────────────────────────────────────────
+/// Send chat feedback (ACTION)
+/// ─────────────────────────────────────────────
+final chatFeedbackProvider =
+    NotifierProvider<ChatFeedbackNotifier, void>(
+  ChatFeedbackNotifier.new,
+);
+
+class ChatFeedbackNotifier extends Notifier<void> {
+  @override
+  void build() {}
+
+  Future<void> sendFeedback(ChatFeedbackRequest req) async {
+    try {
+      await ref.read(chatRepositoryProvider).sendChatFeedback(req);
+    } on UnauthorizedException {
+      // 🔴 global auth failure
+      ref.read(authStatusProvider.notifier).logout();
+      rethrow;
+    }
+  }
+}

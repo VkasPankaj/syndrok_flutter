@@ -38,14 +38,59 @@ class SignupRequest {
 
 @JsonSerializable()
 class AuthResponse {
-  final String token;
+  final String accessToken;
+  final String? refreshToken;  // Nullable, as /refresh might return a new one
 
   AuthResponse({
-    required this.token,
+    required this.accessToken,
+    this.refreshToken,
   });
 
   factory AuthResponse.fromJson(Map<String, dynamic> json) =>
       _$AuthResponseFromJson(json);
 
   Map<String, dynamic> toJson() => _$AuthResponseToJson(this);
+}
+
+@JsonSerializable()
+class RefreshRequest {
+  final String refreshToken;
+
+  RefreshRequest({
+    required this.refreshToken,
+  });
+
+  factory RefreshRequest.fromJson(Map<String, dynamic> json) =>
+      _$RefreshRequestFromJson(json);
+
+  Map<String, dynamic> toJson() => _$RefreshRequestToJson(this);
+}
+
+
+@JsonSerializable()
+class ForgotPasswordRequest {
+  final String email;
+
+  ForgotPasswordRequest({required this.email});
+
+  factory ForgotPasswordRequest.fromJson(Map<String, dynamic> json) =>
+      _$ForgotPasswordRequestFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ForgotPasswordRequestToJson(this);
+}
+
+@JsonSerializable()
+class ResetPasswordRequest {
+  final String token;
+  final String newPassword;
+
+  ResetPasswordRequest({
+    required this.token,
+    required this.newPassword,
+  });
+
+  factory ResetPasswordRequest.fromJson(Map<String, dynamic> json) =>
+      _$ResetPasswordRequestFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ResetPasswordRequestToJson(this);
 }

@@ -1,10 +1,10 @@
 import 'package:dio/dio.dart';
-import '../../core/network/dio_client.dart';
+import 'package:syndrok/core/error/error_mapper.dart';
 import '../../features/chat/data/stream_init_response.dart';
 
 class ChatSendRepository {
-  final Dio _dio = DioClient.dio;
-
+  ChatSendRepository(this._dio);
+  final Dio _dio;
   Future<StreamInitResponse> startStream({
   required String threadId,
   required String message,
@@ -18,10 +18,7 @@ class ChatSendRepository {
     return StreamInitResponse.fromJson(response.data);
 
   } on DioException catch (e) {
-    print("❌ STREAM-INIT ERROR");
-    print("STATUS: ${e.response?.statusCode}");
-    print("BODY: ${e.response?.data}");
-    rethrow;
+    throw ErrorMapper.fromDio(e);
   }
 }
 

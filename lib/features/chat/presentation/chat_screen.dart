@@ -1,5 +1,8 @@
+// lib/features/chat/presentation/chat_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:syndrok/core/theme/context_x.dart';
 import 'package:syndrok/features/chat/data/chat_feedback.dart';
 
 import 'chat_providers.dart';
@@ -17,6 +20,15 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  final FocusNode _focusNode = FocusNode();
+  int _lastMessageCount = 0;
+
+
+@override
+void didChangeDependencies() {
+  super.didChangeDependencies();
+  _lastMessageCount = ref.read(chatControllerProvider).length;
+}
 
   @override
   void initState() {
@@ -29,12 +41,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    _controller.dispose();
+    _scroll.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
   void _scrollToBottom() {
-    Future.delayed(const Duration(milliseconds: 100), () {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.animateTo(
           _scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
       }
@@ -45,175 +65,231 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget build(BuildContext context) {
     final messages = ref.watch(chatControllerProvider);
 
+  if (messages.length != _lastMessageCount) {
+    _lastMessageCount = messages.length;
     _scrollToBottom();
+  }
 
-    return Scaffold(
-      backgroundColor: Colors.grey[100],
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 1,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          context.go('/home');
+        }
+      },
+      child: Scaffold(
+        backgroundColor: context.bgAlt,
+        appBar: _buildAppBar(),
+        body: Column(
+          children: [
+            _buildStatusBanner(),
+            Expanded(
+  child: ListView.builder(
+    controller: _scroll,
+    padding: EdgeInsets.symmetric(
+      horizontal: context.spaceMd,
+      vertical: context.spaceMd,
+    ),
+    itemCount: messages.length,
+    itemBuilder: (context, i) {
+      final msg = messages[i];
+
+      return KeyedSubtree(
+        key: ValueKey("${msg.role}-${msg.timestamp}-${msg.content.hashCode}"),
+        child: _buildMessageItem(messages, i),
+      );
+    },
+  ),
+),
+
+            _buildInputBar(),
+          ],
         ),
-        title: const Text(
-          "AI Medical Chat",
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: context.bgAlt,
+      elevation: 0,
+      leading: IconButton(
+        icon: Icon(Icons.arrow_back_ios, color: context.text, size: 20),
+        onPressed: () => context.go('/home'),
+      ),
+      title: Text(
+        "Syndrok chat",
+        style: context.titleMd.copyWith(fontWeight: FontWeight.w600),
+      ),
+      centerTitle: true,
+      actions: [
+        IconButton(
+          icon: Container(
+            padding: EdgeInsets.all(context.spaceSm),
+            decoration: BoxDecoration(
+              color: context.text.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.history, color: context.text, size: 20),
+          ),
+          onPressed: () => context.push('/threads'),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.access_time, color: Colors.black),
-            onPressed: () {},
+      ],
+    );
+  }
+
+  Widget _buildStatusBanner() {
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: context.spaceMd),
+      child: Text(
+        "Always here for you, 24/7",
+        style: context.caption.copyWith(
+          color: context.muted,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMessageItem(List messages, int i) {
+    final msg = messages[i];
+    print("Rendering message: ${msg.content} (role: ${msg.role})");
+    final isUser = msg.role == "user";
+    
+    // 🔧 FIXED: Clean the message content
+    String content = msg.content?.toString().trim() ?? '';
+    
+    // Skip empty messages
+    if (content.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: context.spaceLg),
+      child: Column(
+        crossAxisAlignment:
+            isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          // Sender + timestamp
+          Padding(
+            padding: EdgeInsets.only(
+              left: isUser ? 0 : 52,
+              right: isUser ? 52 : 0,
+              bottom: context.spaceSm,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isUser ? "You" : "Syndrok",
+                  style: context.caption.copyWith(
+                    color: context.text.withOpacity(0.6),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  " • ${_getTimestamp()}",
+                  style: context.caption.copyWith(
+                    color: context.text.withOpacity(0.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Message bubble + avatar
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment:
+                isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+            children: [
+              if (!isUser) _buildAvatar(isAI: true),
+              if (!isUser) SizedBox(width: context.spaceMd),
+              Flexible(
+                child: Container(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width * 0.75,
+                  ),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.spaceMd + 4,
+                    vertical: context.spaceMd + 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isUser ? context.primary : context.surface,
+                    borderRadius: BorderRadius.circular(context.radiusLg),
+                    boxShadow: [context.shadowMedium],
+                  ),
+                  child: SelectableText(
+                    content,
+                    style: context.body.copyWith(
+                      height: 1.6,
+                      letterSpacing: 0.3,
+                      color: isUser ? Colors.white : context.text,
+                    ),
+                  ),
+                ),
+              ),
+              if (isUser) SizedBox(width: context.spaceMd),
+              if (isUser) _buildAvatar(isAI: false),
+            ],
+          ),
+
+          // Feedback buttons (AI only)
+          if (!isUser)
+            Padding(
+              padding: EdgeInsets.only(left: 52, top: context.spaceSm),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _feedbackButton(
+                    Icons.thumb_up_outlined,
+                    () => _showFeedbackDialog(
+                      context,
+                      content,
+                      i > 0 ? messages[i - 1].content?.toString() ?? '' : "",
+                      "positive",
+                    ),
+                  ),
+                  SizedBox(width: context.spaceSm),
+                  _feedbackButton(
+                    Icons.thumb_down_outlined,
+                    () => _showFeedbackDialog(
+                      context,
+                      content,
+                      i > 0 ? messages[i - 1].content?.toString() ?? '' : "",
+                      "negative",
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAvatar({required bool isAI}) {
+    final avatarColor = isAI ? const Color(0xFF67E8F9) : const Color(0xFFFFB4A2);
+    final iconColor = isAI ? const Color(0xFF1A1A1A) : Colors.white;
+
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: avatarColor,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: avatarColor.withOpacity(0.3),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Date separator
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              "Today",
-              style: TextStyle(
-                color: Colors.grey[600],
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-
-          Expanded(
-            child: ListView.builder(
-              controller: _scroll,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: messages.length,
-              itemBuilder: (context, i) {
-                final msg = messages[i];
-                final isUser = msg.role == "user";
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Column(
-                    crossAxisAlignment: isUser
-                        ? CrossAxisAlignment.end
-                        : CrossAxisAlignment.start,
-                    children: [
-                      // AI Doctor label
-                      if (!isUser)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4, bottom: 6),
-                          child: Text(
-                            "AI Doctor",
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[600],
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-
-                      // Message bubble
-                      Container(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * 0.75,
-                        ),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: isUser
-                              ? const Color(0xFF4DB6AC)
-                              : Colors.white,
-                          borderRadius: BorderRadius.only(
-                            topLeft: const Radius.circular(18),
-                            topRight: const Radius.circular(18),
-                            bottomLeft: Radius.circular(isUser ? 18 : 4),
-                            bottomRight: Radius.circular(isUser ? 4 : 18),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
-                              blurRadius: 5,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Text(
-                          msg.content,
-                          style: TextStyle(
-                            color: isUser ? Colors.white : Colors.black87,
-                            fontSize: 15,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-
-                      // Timestamp
-                      Padding(
-                        padding: EdgeInsets.only(
-                          top: 4,
-                          left: isUser ? 0 : 4,
-                          right: isUser ? 4 : 0,
-                        ),
-                        child: Text(
-                          _getTimestamp(),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey[500],
-                          ),
-                        ),
-                      ),
-
-                      // Disclaimer for AI messages
-                      if (!isUser && i == 0)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4, top: 4),
-                          child: Text(
-                            "Not a substitute for emergency care",
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey[500],
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ),
-
-                      // Feedback buttons for assistant
-                      if (!isUser)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4, top: 8),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _feedbackButton(
-                                Icons.thumb_up_outlined,
-                                () => _showFeedbackDialog(
-                                  context,
-                                  msg.content,
-                                  i > 0 ? messages[i - 1].content : "",
-                                  "positive",
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              _feedbackButton(
-                                Icons.thumb_down_outlined,
-                                () => _showFeedbackDialog(
-                                  context,
-                                  msg.content,
-                                  i > 0 ? messages[i - 1].content : "",
-                                  "negative",
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-
-          _inputBar(),
-        ],
+      child: Center(
+        child: Icon(
+          isAI ? Icons.psychology : Icons.person,
+          color: iconColor,
+          size: 20,
+        ),
       ),
     );
   }
@@ -221,69 +297,80 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget _feedbackButton(IconData icon, VoidCallback onPressed) {
     return InkWell(
       onTap: onPressed,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(context.radiusSm),
       child: Container(
-        padding: const EdgeInsets.all(6),
+        padding: EdgeInsets.all(context.spaceSm),
+        decoration: BoxDecoration(
+          color: context.surface,
+          borderRadius: BorderRadius.circular(context.radiusSm),
+          border: Border.all(color: context.divider),
+        ),
         child: Icon(
           icon,
           size: 18,
-          color: Colors.grey[600],
+          color: context.text.withOpacity(0.6),
         ),
       ),
     );
   }
 
-  Widget _inputBar() {
+  Widget _buildInputBar() {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(context.spaceMd),
       decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
+        color: context.bgAlt,
+        border: Border(
+          top: BorderSide(
+            color: context.divider.withOpacity(0.3),
+            width: 1,
           ),
-        ],
+        ),
       ),
       child: SafeArea(
         child: Row(
           children: [
             Expanded(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.symmetric(horizontal: context.spaceMd),
                 decoration: BoxDecoration(
-                  color: Colors.grey[100],
-                  borderRadius: BorderRadius.circular(24),
+                  color: context.surface,
+                  borderRadius: BorderRadius.circular(context.radiusFull),
+                  border: Border.all(
+                    color: context.text.withOpacity(0.1),
+                  ),
                 ),
                 child: TextField(
                   controller: _controller,
+                  focusNode: _focusNode,
                   maxLines: null,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: "Describe your symptoms, when they started...",
-                    hintStyle: TextStyle(fontSize: 14, color: Colors.grey),
+                  style: context.body,
+                  decoration: InputDecoration(
+                    hintText: "Type your message...",
+                    hintStyle: context.body.copyWith(color: context.hint),
                     border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
+                    contentPadding: EdgeInsets.symmetric(
+                      vertical: context.spaceMd,
+                    ),
                   ),
+                  onSubmitted: (_) => _sendMessage(),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: context.spaceMd),
             Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF4DB6AC),
-                borderRadius: BorderRadius.circular(24),
+                gradient: context.gradient,
+                borderRadius: BorderRadius.circular(context.radiusFull),
+                boxShadow: [context.shadowGlow],
               ),
               child: IconButton(
-                icon: const Icon(Icons.send, color: Colors.white, size: 20),
-                onPressed: () {
-                  final text = _controller.text.trim();
-                  if (text.isEmpty) return;
-
-                  ref.read(chatControllerProvider.notifier).sendMessage(text);
-                  _controller.clear();
-                },
+                icon: const Icon(
+                  Icons.send_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                onPressed: _sendMessage,
               ),
             ),
           ],
@@ -292,9 +379,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
+  void _sendMessage() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+
+    ref.read(chatControllerProvider.notifier).sendMessage(text);
+    _controller.clear();
+    _focusNode.unfocus();
+  }
+
   String _getTimestamp() {
     final now = DateTime.now();
-    return "${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}";
+    final hour = now.hour == 0 ? 12 : (now.hour > 12 ? now.hour - 12 : now.hour);
+    final period = now.hour >= 12 ? 'PM' : 'AM';
+    return "${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $period";
   }
 
   void _showFeedbackDialog(
@@ -307,38 +405,75 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     showDialog(
       context: context,
-      builder: (_) {
+      builder: (dialogContext) {
         return AlertDialog(
+          backgroundColor: dialogContext.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(dialogContext.radiusLg),
           ),
           title: Text(
-            category == "positive" ? "Send Positive Feedback" : "Report Issue",
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            category == "positive"
+                ? "Send Positive Feedback"
+                : "Report Issue",
+            style: dialogContext.titleMd.copyWith(fontWeight: FontWeight.w600),
           ),
-          content: TextField(
-            controller: detailsCtrl,
-            maxLines: 3,
-            decoration: InputDecoration(
-              labelText: "Additional details (optional)",
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Help us improve Syndrok by sharing your feedback.",
+                style: dialogContext.bodySm.copyWith(
+                  color: dialogContext.muted,
+                ),
               ),
-            ),
+              SizedBox(height: dialogContext.spaceMd),
+              TextField(
+                controller: detailsCtrl,
+                maxLines: 4,
+                style: dialogContext.body,
+                decoration: InputDecoration(
+                  labelText: "Additional details (optional)",
+                  labelStyle: dialogContext.body.copyWith(
+                    color: dialogContext.muted,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(dialogContext.radiusMd),
+                    borderSide: BorderSide(
+                      color: dialogContext.text.withOpacity(0.2),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(dialogContext.radiusMd),
+                    borderSide: BorderSide(
+                      color: dialogContext.primary,
+                      width: 2,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: Text(
                 "Cancel",
-                style: TextStyle(color: Colors.grey[600]),
+                style: dialogContext.body.copyWith(
+                  color: dialogContext.muted,
+                ),
               ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4DB6AC),
+                backgroundColor: dialogContext.primary,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(dialogContext.radiusMd),
+                ),
+                elevation: 0,
+                padding: EdgeInsets.symmetric(
+                  horizontal: dialogContext.spaceLg,
+                  vertical: dialogContext.spaceMd,
                 ),
               ),
               onPressed: () async {
@@ -347,32 +482,51 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   userMessage: userMessage,
                   aiResponse: aiResponse,
                   category: category,
-                  details: detailsCtrl.text,
+                  details: detailsCtrl.text.trim(),
                 );
 
-                final ok =
-                    await ref.read(chatFeedbackProvider).sendFeedback(req);
+                try {
+                  await ref
+                      .read(chatFeedbackProvider.notifier)
+                      .sendFeedback(req);
 
-                if (context.mounted) {
-                  Navigator.pop(context);
+                  if (!dialogContext.mounted) return;
+
+                  Navigator.pop(dialogContext);
+
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(
-                        ok ? "Feedback sent!" : "Failed to send feedback",
-                      ),
-                      backgroundColor:
-                          ok ? Colors.green : Colors.red,
+                      content: const Text("Feedback sent! Thank you."),
+                      backgroundColor: context.success,
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(context.radiusMd),
+                      ),
+                    ),
+                  );
+                } catch (e) {
+                  if (!dialogContext.mounted) return;
+
+                  Navigator.pop(dialogContext);
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text("Failed to send feedback"),
+                      backgroundColor: context.danger,
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.radiusMd),
                       ),
                     ),
                   );
                 }
               },
-              child: const Text(
+              child: Text(
                 "Submit",
-                style: TextStyle(color: Colors.white),
+                style: dialogContext.bodyLg.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

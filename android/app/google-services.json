@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "666247484668",
+    "project_id": "syndrok-3799b",
+    "storage_bucket": "syndrok-3799b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:666247484668:android:e8e5f96d00780c12253379",
+        "android_client_info": {
+          "package_name": "com.belazy.syndrok"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDOdkn_IwtEh6QbbGivYpd5J3VyrJQTf3E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

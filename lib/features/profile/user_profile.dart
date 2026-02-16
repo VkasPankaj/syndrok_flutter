@@ -1,6 +1,6 @@
 class UserProfile {
   final String fullName;
-
+  final String? email;
   final int? age;
   final int? heightCm;
   final double? weightKg;
@@ -17,6 +17,7 @@ class UserProfile {
 
   UserProfile({
     required this.fullName,
+    required this.email,
     required this.plan,
     required this.darkMode,
     required this.language,
@@ -34,6 +35,7 @@ class UserProfile {
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
       fullName: json['fullName'] ?? "",
+      email: json['email'],
       age: json['age'],
       heightCm: json['heightCm'],
       weightKg: json['weightKg'] == null
@@ -71,6 +73,7 @@ class UserProfile {
   /// ⭐ THE FIX: MANUAL copyWith ⭐
   UserProfile copyWith({
     String? fullName,
+    String? email,
     int? age,
     int? heightCm,
     double? weightKg,
@@ -86,6 +89,7 @@ class UserProfile {
   }) {
     return UserProfile(
       fullName: fullName ?? this.fullName,
+      email: email ?? this.email,
       age: age ?? this.age,
       heightCm: heightCm ?? this.heightCm,
       weightKg: weightKg ?? this.weightKg,

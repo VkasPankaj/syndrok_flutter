@@ -1,14 +1,9 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:syndrok/core/theme/context_x.dart';
 
 /// ------------------------------------------------------------
-///      CLEANER PERPLEXITY-STYLE SPHERE BLOB (FULL FILE)
-/// ------------------------------------------------------------
-///  ✔ Reduced particle count: 480 (clean aesthetic)
-///  ✔ Smaller dot size: crisp, minimal, glowing
-///  ✔ Heartbeat pulse (stronger when speaking/recording)
-///  ✔ Touch repulsion + smooth recovery
-///  ✔ Rotating + breathing motion
+///      THEME-AWARE PERPLEXITY-STYLE SPHERE BLOB
 /// ------------------------------------------------------------
 
 class Interactive3DSphereBlob extends StatefulWidget {
@@ -28,10 +23,12 @@ class Interactive3DSphereBlob extends StatefulWidget {
 
 class _Interactive3DSphereBlobState extends State<Interactive3DSphereBlob>
     with TickerProviderStateMixin {
-  late AnimationController _rotationController;
-  late AnimationController _pulseController;
+  late final AnimationController _rotationController;
+  late final AnimationController _pulseController;
 
   Offset? _touch;
+
+  bool get _active => widget.isSpeaking || widget.isRecording;
 
   @override
   void initState() {
@@ -41,32 +38,31 @@ class _Interactive3DSphereBlobState extends State<Interactive3DSphereBlob>
         AnimationController(vsync: this, duration: const Duration(seconds: 30))
           ..repeat();
 
-    // Heartbeat pulse = faster + more intense
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
 
-    if (widget.isSpeaking || widget.isRecording) {
+    if (_active) {
       _pulseController.repeat(reverse: true);
     }
   }
 
   @override
-  void didUpdateWidget(old) {
-    final speaking = widget.isSpeaking || widget.isRecording;
-    final wasSpeaking = old.isSpeaking || old.isRecording;
+  void didUpdateWidget(covariant Interactive3DSphereBlob old) {
+    final wasActive = old.isSpeaking || old.isRecording;
 
-    if (speaking && !wasSpeaking) {
+    if (_active && !wasActive) {
       _pulseController.repeat(reverse: true);
-    } else if (!speaking && wasSpeaking) {
+    } else if (!_active && wasActive) {
       _pulseController.stop();
-      _pulseController.animateTo(0.0);
+      _pulseController.animateTo(0);
     }
 
     super.didUpdateWidget(old);
   }
-   @override
+
+  @override
   void dispose() {
     _rotationController.dispose();
     _pulseController.dispose();
@@ -75,37 +71,44 @@ class _Interactive3DSphereBlobState extends State<Interactive3DSphereBlob>
 
   @override
   Widget build(BuildContext context) {
+    // 🎨 THEME COLORS (resolved ONCE per frame)
+    final baseColor = context.text;
+    final activeColor = context.blobActive;
+    final glowColor = context.primary.withOpacity(0.6);
+
     return GestureDetector(
       onPanDown: (d) => setState(() => _touch = d.localPosition),
       onPanUpdate: (d) => setState(() => _touch = d.localPosition),
       onPanEnd: (_) => setState(() => _touch = null),
       onPanCancel: () => setState(() => _touch = null),
       child: AnimatedBuilder(
-        animation: Listenable.merge([_rotationController, _pulseController]),
-        builder: (context, _) {
+        animation: Listenable.merge([
+          _rotationController,
+          _pulseController,
+        ]),
+        builder: (_, __) {
           return CustomPaint(
+            size: Size.infinite,
             painter: _SpherePainter(
               rotation: _rotationController.value,
               pulse: _buildPulseValue(),
               touch: _touch,
-              active: widget.isSpeaking || widget.isRecording,
+              active: _active,
+              baseColor: baseColor,
+              activeColor: activeColor,
+              glowColor: glowColor,
             ),
-            size: Size.infinite,
           );
         },
       ),
     );
   }
 
-  /// Stronger heartbeat pulse for speaking:
-  ///  - idle pulse: subtle 1.0 → 1.05
-  ///  - speaking pulse: strong 1.0 → 1.22
   double _buildPulseValue() {
-    final speaking = widget.isSpeaking || widget.isRecording;
-    if (!speaking) {
-      return 1.0 + (_pulseController.value * 0.05); // subtle breathing
+    if (!_active) {
+      return 1.0 + (_pulseController.value * 0.05);
     }
-    return 1.0 + (_pulseController.value * 0.22); // heartbeat
+    return 1.0 + (_pulseController.value * 0.22);
   }
 }
 
@@ -118,15 +121,22 @@ class _SpherePainter extends CustomPainter {
   final Offset? touch;
   final bool active;
 
+  final Color baseColor;
+  final Color activeColor;
+  final Color glowColor;
+
   _SpherePainter({
     required this.rotation,
     required this.pulse,
     required this.touch,
     required this.active,
+    required this.baseColor,
+    required this.activeColor,
+    required this.glowColor,
   });
 
-  static const int count = 480; // ↓ CLEAN DENSITY
-  static const double radius = 120.0;
+  static const int count = 480;
+  static const double radius = 120;
 
   static bool _init = false;
   static final List<Offset> _orig = [];
@@ -137,50 +147,42 @@ class _SpherePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-
     if (!_init) _initPoints(center);
-
 
     for (int i = 0; i < count; i++) {
       Offset orig = _orig[i];
       Offset cur = _cur[i];
 
-      // Pulse effect makes sphere grow/shrink
       Offset p = center + (orig - center) * pulse;
 
-      // ----------------------------
-      // REPULSION FROM FINGER
-      // ----------------------------
+      // Touch repulsion
       if (touch != null) {
-        final tp = touch!;
-        final dist = (p - tp).distance;
-
+        final dist = (p - touch!).distance;
         if (dist < 80) {
-          double force = (1 / max(dist, 18)) * 1000;
-          Offset dir = (p - tp).normalize();
-          p = p + dir * force;
+          final force = (1 / max(dist, 18)) * 1000;
+          p += (p - touch!).normalize() * force;
         }
       } else {
-        // Return to sphere
-        p = Offset.lerp(cur, center + (orig - center) * pulse, 0.1)!;
+        p = Offset.lerp(cur, p, 0.1)!;
       }
 
       _cur[i] = p;
 
-      // ----------------------------
-      // PARTICLE APPEARANCE
-      // ----------------------------
+      // Depth
       final local = p - center;
-      double depth = (local.distance / radius).clamp(0, 1);
+      final depth = (local.distance / radius).clamp(0.0, 1.0);
 
-      double dotSize = 0.8 + depth * 1.4; // ↓ smaller cleaner dots
+      final dotSize = 0.8 + depth * 1.4;
 
-      dot.color = Color.lerp(
-        Colors.white.withOpacity(0.85),
-        const Color(0xFF00D4D4),
+      // 🎨 THEME-AWARE COLOR
+      final color = Color.lerp(
+        baseColor.withOpacity(0.9),
+        activeColor,
         active ? depth : 0,
       )!
-          .withOpacity(0.4 + depth * 0.6);
+          .withOpacity(0.35 + depth * 0.65);
+
+      dot.color = color;
 
       canvas.drawCircle(p, dotSize, dot);
     }
@@ -193,30 +195,25 @@ class _SpherePainter extends CustomPainter {
 
     for (int i = 0; i < count; i++) {
       final t = i / count;
-
       final phi = acos(1 - 2 * t);
       final theta = pi * (3 - sqrt(5)) * i;
 
-      double x = radius * sin(phi) * cos(theta);
-      double y = radius * sin(phi) * sin(theta);
+      final x = radius * sin(phi) * cos(theta);
+      final y = radius * sin(phi) * sin(theta);
 
-      Offset p = Offset(center.dx + x, center.dy + y);
-
+      final p = Offset(center.dx + x, center.dy + y);
       _orig.add(p);
       _cur.add(p);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _SpherePainter oldDelegate) => true;
+  bool shouldRepaint(covariant _SpherePainter old) => true;
 }
 
 /// ------------------------------------------------------------
 ///                HELPERS
 /// ------------------------------------------------------------
 extension Normalize on Offset {
-  Offset normalize() {
-    if (distance == 0) return this;
-    return this / distance;
-  }
+  Offset normalize() => distance == 0 ? this : this / distance;
 }

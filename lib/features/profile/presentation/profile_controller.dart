@@ -1,41 +1,35 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:syndrok/core/network/dio_provider.dart';
 import 'package:syndrok/features/profile/user_profile.dart';
 import '../../../data/repositories/profile_repository.dart';
 
-final profileRepositoryProvider = Provider((ref) => ProfileRepository());
+final profileRepositoryProvider =
+    Provider<ProfileRepository>((ref) {final dio = ref.read(dioProvider);
+  return ProfileRepository(dio);});
 
 final profileProvider =
-    StateNotifierProvider<ProfileController, AsyncValue<UserProfile>>(
-        (ref) => ProfileController(ref));
+    AsyncNotifierProvider<ProfileController, UserProfile>(
+  ProfileController.new,
+);
 
-class ProfileController extends StateNotifier<AsyncValue<UserProfile>> {
-  final Ref ref;
+class ProfileController extends AsyncNotifier<UserProfile> {
+  ProfileRepository get _repo =>
+      ref.read(profileRepositoryProvider);
 
-  ProfileController(this.ref) : super(const AsyncLoading()) {
-    loadProfile();
+  @override
+  Future<UserProfile> build() async {
+    return _repo.getProfile();
   }
 
-  Future<void> loadProfile() async {
-    try {
-      final repo = ref.read(profileRepositoryProvider);
-      final profile = await repo.getProfile();
-      state = AsyncValue.data(profile);
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+  Future<void> refreshProfile() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() => _repo.getProfile());
   }
 
   Future<void> updateProfile(UserProfile modified) async {
-    try {
-      state = const AsyncLoading();
-
-      final repo = ref.read(profileRepositoryProvider);
-      final updated = await repo.updateProfile(modified.toJson());
-
-      state = AsyncValue.data(updated);
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => _repo.updateProfile(modified.toJson()),
+    );
   }
 }

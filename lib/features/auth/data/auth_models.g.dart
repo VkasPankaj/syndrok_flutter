@@ -28,8 +28,41 @@ Map<String, dynamic> _$SignupRequestToJson(SignupRequest instance) =>
       'password': instance.password,
     };
 
-AuthResponse _$AuthResponseFromJson(Map<String, dynamic> json) =>
-    AuthResponse(token: json['token'] as String);
+AuthResponse _$AuthResponseFromJson(Map<String, dynamic> json) => AuthResponse(
+  accessToken: json['accessToken'] as String,
+  refreshToken: json['refreshToken'] as String?,
+);
 
 Map<String, dynamic> _$AuthResponseToJson(AuthResponse instance) =>
-    <String, dynamic>{'token': instance.token};
+    <String, dynamic>{
+      'accessToken': instance.accessToken,
+      'refreshToken': instance.refreshToken,
+    };
+
+RefreshRequest _$RefreshRequestFromJson(Map<String, dynamic> json) =>
+    RefreshRequest(refreshToken: json['refreshToken'] as String);
+
+Map<String, dynamic> _$RefreshRequestToJson(RefreshRequest instance) =>
+    <String, dynamic>{'refreshToken': instance.refreshToken};
+
+ForgotPasswordRequest _$ForgotPasswordRequestFromJson(
+  Map<String, dynamic> json,
+) => ForgotPasswordRequest(email: json['email'] as String);
+
+Map<String, dynamic> _$ForgotPasswordRequestToJson(
+  ForgotPasswordRequest instance,
+) => <String, dynamic>{'email': instance.email};
+
+ResetPasswordRequest _$ResetPasswordRequestFromJson(
+  Map<String, dynamic> json,
+) => ResetPasswordRequest(
+  token: json['token'] as String,
+  newPassword: json['newPassword'] as String,
+);
+
+Map<String, dynamic> _$ResetPasswordRequestToJson(
+  ResetPasswordRequest instance,
+) => <String, dynamic>{
+  'token': instance.token,
+  'newPassword': instance.newPassword,
+};

@@ -1,4 +1,4 @@
-package com.example.syndrok
+package com.belazy.syndrok
 
 import io.flutter.embedding.android.FlutterActivity
 

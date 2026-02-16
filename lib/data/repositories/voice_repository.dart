@@ -1,12 +1,16 @@
 import 'package:dio/dio.dart';
-import 'package:syndrok/core/network/dio_client.dart';
-
+import 'package:syndrok/core/error/error_mapper.dart';
 
 class VoiceRepository {
-  final Dio _dio = DioClient.dio;
+  VoiceRepository(this._dio);
+  final Dio _dio;
 
   Future<Map<String, dynamic>> createSession() async {
-    final res = await _dio.post("/voice/session");
-    return res.data;
+    try {
+      final res = await _dio.post('/voice/session');
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      throw ErrorMapper.fromDio(e);
+    }
   }
 }

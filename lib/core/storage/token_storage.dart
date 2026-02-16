@@ -1,20 +1,28 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class TokenStorage {
-  static const _jwtKey = 'jwt_token';
+  static const _accessKey = 'access_token';
+  static const _refreshKey = 'refresh_token';
 
-  // Singleton pattern (optional, but nice)
   static final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
-  static Future<void> saveToken(String token) async {
-    await _storage.write(key: _jwtKey, value: token);
+  static Future<void> saveTokens(String accessToken, String? refreshToken) async {
+    await _storage.write(key: _accessKey, value: accessToken);
+    if (refreshToken != null) {
+      await _storage.write(key: _refreshKey, value: refreshToken);
+    }
   }
 
-  static Future<String?> getToken() async {
-    return _storage.read(key: _jwtKey);
+  static Future<String?> getAccessToken() async {
+    return _storage.read(key: _accessKey);
   }
 
-  static Future<void> clearToken() async {
-    await _storage.delete(key: _jwtKey);
+  static Future<String?> getRefreshToken() async {
+    return _storage.read(key: _refreshKey);
+  }
+
+  static Future<void> clearTokens() async {
+    await _storage.delete(key: _accessKey);
+    await _storage.delete(key: _refreshKey);
   }
 }

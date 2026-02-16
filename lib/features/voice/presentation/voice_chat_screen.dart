@@ -1,6 +1,7 @@
-// voice_check_in_screen.dart
+// lib/features/voice/presentation/voice_chat_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:syndrok/core/theme/context_x.dart'; // ← Our theme extension
 import 'package:syndrok/features/voice/presentation/widgets/ParticleBlobPainter.dart';
 import '../voice_providers.dart';
 
@@ -22,33 +23,20 @@ class _VoiceChatScreenState extends ConsumerState<VoiceChatScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1A1A1A),
+      backgroundColor: context.bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A1A1A),
+        backgroundColor: context.bg,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          "Voice Chat",
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
+        title: Text(
+          "Syndrok Voice",
+          style: context.titleMd,
         ),
         centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.more_horiz, color: Colors.white),
-            onPressed: () {},
-          ),
-        ],
+        foregroundColor: context.text,
       ),
       body: Column(
         children: [
-          // Particle Blob
+          // Particle Blob – the star of the show!
           Expanded(
             child: Center(
               child: SizedBox(
@@ -64,32 +52,23 @@ class _VoiceChatScreenState extends ConsumerState<VoiceChatScreen>
 
           // Control Buttons
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: EdgeInsets.symmetric(horizontal: context.spaceLg),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Mute Button (Speaker Icon)
+                // Mute Button
                 _buildControlButton(
                   icon: isMuted ? Icons.volume_off : Icons.volume_up,
-                  onPressed: () async {
-                    setState(() => isMuted = !isMuted);
-                    // final vs = ref.read(voiceSessionProvider);
-                    // Mute/unmute the local stream
-                    // if (vs._localStream != null) {
-                    //   for (var track in vs._localStream!.getAudioTracks()) {
-                    //     track.enabled = !isMuted;
-                    //   }
-                    // }
-                  },
-                  backgroundColor: const Color(0xFF2A2A2A),
+                  onPressed: () => setState(() => isMuted = !isMuted),
+                  backgroundColor: context.surface,
                 ),
 
-                const SizedBox(width: 16),
+                SizedBox(width: context.spaceMd),
 
                 // Main Mic Button
                 _buildControlButton(
-                  icon: isConnecting 
-                      ? Icons.sync 
+                  icon: isConnecting
+                      ? Icons.sync
                       : (recording ? Icons.mic : Icons.mic_none),
                   onPressed: () async {
                     if (!recording && !isConnecting) {
@@ -104,14 +83,14 @@ class _VoiceChatScreenState extends ConsumerState<VoiceChatScreen>
                       setState(() => recording = false);
                     }
                   },
-                  backgroundColor: const Color(0xFF2D9B9B),
+                  backgroundColor: context.primary,
                   size: 72,
                   iconSize: 36,
                   iconColor: Colors.white,
                   isRotating: isConnecting,
                 ),
 
-                const SizedBox(width: 16),
+                SizedBox(width: context.spaceMd),
 
                 // Cancel Button
                 _buildControlButton(
@@ -123,7 +102,7 @@ class _VoiceChatScreenState extends ConsumerState<VoiceChatScreen>
                     }
                     Navigator.pop(context);
                   },
-                  backgroundColor: const Color(0xFF2A2A2A),
+                  backgroundColor: context.surface,
                 ),
               ],
             ),
@@ -131,7 +110,7 @@ class _VoiceChatScreenState extends ConsumerState<VoiceChatScreen>
 
           // Button Labels
           Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: EdgeInsets.only(top: context.spaceMd),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -140,30 +119,18 @@ class _VoiceChatScreenState extends ConsumerState<VoiceChatScreen>
                   child: Text(
                     isMuted ? "Unmute" : "Mute",
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontSize: 13,
-                    ),
+                    style: context.caption.copyWith(color: context.muted),
                   ),
                 ),
-                const SizedBox(width: 16),
-                const SizedBox(
-                  width: 72,
-                  child: Text(
-                    "",
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                const SizedBox(
+                SizedBox(width: context.spaceMd),
+                const SizedBox(width: 72), // Empty space under main button
+                SizedBox(width: context.spaceMd),
+                SizedBox(
                   width: 56,
                   child: Text(
                     "Cancel",
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white54,
-                      fontSize: 13,
-                    ),
+                    style: context.caption.copyWith(color: context.muted),
                   ),
                 ),
               ],
@@ -172,21 +139,16 @@ class _VoiceChatScreenState extends ConsumerState<VoiceChatScreen>
 
           // Recording Status
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
+            padding: EdgeInsets.symmetric(vertical: context.spaceLg),
             child: Text(
               isConnecting
                   ? "Connecting..."
-                  : (recording
-                      ? "Tap to start or stop "
-                      : "Tap to start or stop "),
-              style: const TextStyle(
-                color: Colors.white38,
-                fontSize: 14,
-              ),
+                  : (recording ? "Listening..." : "Tap to speak"),
+              style: context.bodySm.copyWith(color: context.muted),
             ),
           ),
 
-          const SizedBox(height: 40),
+          SizedBox(height: context.spaceXl),
         ],
       ),
     );
@@ -204,7 +166,7 @@ class _VoiceChatScreenState extends ConsumerState<VoiceChatScreen>
     Widget iconWidget = Icon(
       icon,
       size: iconSize,
-      color: iconColor ?? Colors.white,
+      color: iconColor ?? context.text,
     );
 
     if (isRotating) {
@@ -219,20 +181,14 @@ class _VoiceChatScreenState extends ConsumerState<VoiceChatScreen>
       height: size,
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(context.radiusMd),
+        boxShadow: [context.shadowMedium],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(context.radiusMd),
           child: Center(child: iconWidget),
         ),
       ),
@@ -246,17 +202,9 @@ class _VoiceChatScreenState extends ConsumerState<VoiceChatScreen>
     final key = session["ephemeralKey"];
     final vs = ref.read(voiceSessionProvider);
 
-    vs.onAiText = (txt) {
-      setState(() => displayedText += txt);
-    };
-
-    vs.onUserTranscript = (txt) {
-      setState(() => displayedText += "\nYou: $txt\n");
-    };
-
-    vs.onAiSpeaking = (speaking) {
-      setState(() => aiSpeaking = speaking);
-    };
+    vs.onAiText = (txt) => setState(() => displayedText += txt);
+    vs.onUserTranscript = (txt) => setState(() => displayedText += "\nYou: $txt\n");
+    vs.onAiSpeaking = (speaking) => setState(() => aiSpeaking = speaking);
 
     await vs.start(key);
   }

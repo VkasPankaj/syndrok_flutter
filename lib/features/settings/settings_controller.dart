@@ -1,13 +1,42 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:syndrok/features/auth/presentation/auth_session.dart';
+import 'package:syndrok/features/chat/presentation/chat_controller.dart';
+import 'package:syndrok/features/chat/presentation/chat_providers.dart';
+import 'package:syndrok/features/mood/presentation/providers/mood_providers.dart';
 import 'package:syndrok/features/profile/presentation/profile_controller.dart';
 import 'package:syndrok/features/settings/data/app_feedback.dart';
 import '../../core/storage/token_storage.dart';
 import '../../features/auth/presentation/auth_providers.dart';
-import '../../features/auth/presentation/auth_state.dart';
 
-final darkModeProvider = StateProvider<bool>((ref) => false);
-final languageProvider = StateProvider<String>((ref) => "en");
+final darkModeProvider = NotifierProvider<DarkModeNotifier, bool>(() {
+  return DarkModeNotifier();
+});
+
+final languageProvider = NotifierProvider<LanguageNotifier, String>(() {
+  return LanguageNotifier();
+});
+
+class DarkModeNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() {
+    state = !state;
+  }
+
+  void setValue(bool value) {
+    state = value;
+  }
+}
+
+class LanguageNotifier extends Notifier<String> {
+  @override
+  String build() => "en";
+
+  void setLanguage(String language) {
+    state = language;
+  }
+}
 
 final settingsControllerProvider = Provider((ref) {
   return SettingsController(ref);
@@ -22,31 +51,45 @@ class SettingsController {
   SettingsController(this.ref);
 
   Future<void> logout() async {
-    await TokenStorage.clearToken();
-    ref.read(authStatusProvider.notifier).state = AuthStatus.unauthenticated;
-  }
+  await TokenStorage.clearTokens();
+  AuthSession.clear();
+  // 🔥 RESET ALL USER DATA
+  ref.invalidate(profileProvider);
+  ref.invalidate(moodControllerProvider);
+  ref.invalidate(threadsProvider);
+  ref.invalidate(chatControllerProvider);
+
+  // Auth state last
+  ref.read(authStatusProvider.notifier).logout();
+}
+
   
 }
 class DeleteDataController {
   final Ref ref;
   DeleteDataController(this.ref);
 
-  Future<bool> deleteMyData() async {
+  Future<void> deleteMyData() async {
     final repo = ref.read(profileRepositoryProvider);
 
-    final ok = await repo.deleteAllData();
+     await repo.deleteAllData();
+    
 
-    if (ok) {
-      // Clear token and logout
-      await TokenStorage.clearToken();
-      ref.read(authStatusProvider.notifier).state =
-          AuthStatus.unauthenticated;
-    }
+    // Clear local session
+    await TokenStorage.clearTokens();
+    AuthSession.clear();
 
-    return ok;
+    // Invalidate all user-scoped state
+    ref.invalidate(profileProvider);
+    ref.invalidate(moodControllerProvider);
+    ref.invalidate(threadsProvider);
+    ref.invalidate(chatControllerProvider);
+
+    // Logout LAST
+    ref.read(authStatusProvider.notifier).logout();
   }
-  
 }
+  
 
 final appFeedbackProvider = Provider((ref) {
   return AppFeedbackController(ref);
@@ -56,8 +99,7 @@ class AppFeedbackController {
   final Ref ref;
   AppFeedbackController(this.ref);
 
-  Future<bool> send(AppFeedbackRequest req) async {
-    return await ref.read(profileRepositoryProvider).sendAppFeedback(req);
+  Future<void> send(AppFeedbackRequest req) async {
+        await ref.read(profileRepositoryProvider).sendAppFeedback(req);
   }
 }
-
