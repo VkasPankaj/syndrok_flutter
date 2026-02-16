@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:syndrok/core/theme/context_x.dart';
 
 class CustomBottomNav extends StatefulWidget {
